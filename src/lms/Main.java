@@ -1,27 +1,43 @@
 package lms;
 
-import lms.model.Book;
-import lms.model.Member;
+import lms.model.*;
 import lms.service.Library;
 
 public class Main {
     public static void main(String[] args) {
-        Library lib = new Library();
+        Library library = new Library();
 
-        lib.addBook(new Book("Clean Code", "Robert C. Martin", "978-0132350884"));
-        lib.addBook(new Book("Effective Java", "Joshua Bloch", "978-0134685991"));
-        lib.addBook(new Book("The Pragmatic Programmer", "Hunt & Thomas", "978-0135957059"));
+        Book book = new Book("B001", "Clean Code", "Robert C. Martin");
+        DVD dvd = new DVD("D001", "Introduction to Algorithms", 120);
+        Magazine magazine = new Magazine("G001", "Software Weekly", 42);
 
-        lib.addMember(new Member("M001", "Nadeesha Perera"));
-        lib.addMember(new Member("M002", "Kasun Silva"));
+        library.addItem(book);
+        library.addItem(dvd);
+        library.addItem(magazine);
 
-        lib.listBooks();
-        lib.listMembers();
+        Student student = new Student("M001", "Nadeesha Perera");
+        Staff staff = new Staff("M002", "Mr. Kasun Silva");
 
-        try {
-            lib.addBook(new Book("", "Nobody", "000-0000000000"));
-        } catch (IllegalArgumentException e) {
-            System.out.println("Rejected invalid book: " + e.getMessage());
+        library.addMember(student);
+        library.addMember(staff);
+
+        System.out.println("--- Late fees if 3 day(s) late ---");
+        for (LibraryItem item : library.getItems()) {
+            System.out.println(item.getTitle() + ": " + item.calculateLateFee(3));
         }
+
+        System.out.println("--- Loans ---");
+        library.lend(book, student);
+        library.lend(book, staff);
+        library.lend(dvd, staff);
+        library.lend(magazine, staff);
+
+
+        System.out.println("--- Reservations ---");
+        library.reserveIfPossible(book, staff);
+        library.reserveIfPossible(dvd, staff);
+
+        System.out.println("--- Members ranked by activity ---");
+        library.printMembersByActivity();
     }
 }
