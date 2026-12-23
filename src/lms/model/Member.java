@@ -1,16 +1,25 @@
 package lms.model;
 
 public class Member implements Comparable<Member> {
-    private String memberId;
-    private String name;
+    private final String memberId;
+    private final String name;
     private int borrowedCount;
-    private int maxBorrowLimit;
+    private final int maxBorrowLimit;
 
     public Member(String memberId, String name, int maxBorrowLimit) {
-        setMemberId(memberId);
-        setName(name);
-        this.borrowedCount = 0;
+        if (memberId == null || memberId.isBlank()) {
+            throw new IllegalArgumentException("Member ID cannot be blank");
+        }
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Name cannot be blank");
+        }
+        if (maxBorrowLimit <= 0) {
+            throw new IllegalArgumentException("Borrow limit must be positive");
+        }
+        this.memberId = memberId;
+        this.name = name;
         this.maxBorrowLimit = maxBorrowLimit;
+        this.borrowedCount = 0;
     }
 
     public String getMemberId() { return memberId; }
@@ -18,31 +27,18 @@ public class Member implements Comparable<Member> {
     public int getBorrowedCount() { return borrowedCount; }
     public int getMaxBorrowLimit() { return maxBorrowLimit; }
 
-    public void setMemberId(String memberId) {
-        if (memberId == null || memberId.isBlank()) {
-            throw new IllegalArgumentException("Member ID cannot be blank");
-        }
-        this.memberId = memberId.trim();
-    }
-
-    public void setName(String name) {
-        if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("Name cannot be blank");
-        }
-        this.name = name.trim();
-    }
-
     public void incrementBorrowedCount() {
         borrowedCount++;
     }
 
-    @Override
-    public int compareTo(Member other) {
-        return Integer.compare(other.borrowedCount, this.borrowedCount); // most active first
+    public void decrementBorrowedCount() {
+        if (borrowedCount > 0) {
+            borrowedCount--;
+        }
     }
 
     @Override
-    public String toString() {
-        return name + " (" + borrowedCount + " borrowed)";
+    public int compareTo(Member other) {
+        return Integer.compare(other.borrowedCount, this.borrowedCount);
     }
 }
