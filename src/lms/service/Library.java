@@ -23,6 +23,10 @@ public class Library {
         members.add(member);
     }
 
+    public List<LibraryItem> getItems() {
+        return Collections.unmodifiableList(items);
+    }
+
     public Member findMember(String memberId) {
         for (Member m : members) {
             if (m.getMemberId().equals(memberId)) {
