@@ -2,57 +2,48 @@ package lms.model;
 
 import lms.exception.ItemNotAvailableException;
 
-public abstract class LibraryItem implements Loanable {
+public abstract class LibraryItem {
     private final String id;
     private final String title;
-    private boolean isBorrowed;
+    private boolean borrowed;
     private Member borrower;
 
     public LibraryItem(String id, String title) {
-        if (id == null || id.isBlank()) {
-            throw new IllegalArgumentException("ID cannot be blank");
-        }
-        if (title == null || title.isBlank()) {
-            throw new IllegalArgumentException("Title cannot be blank");
-        }
         this.id = id;
         this.title = title;
-        this.isBorrowed = false;
+        this.borrowed = false;
         this.borrower = null;
     }
 
-    public String getId() { return id; }
-    public String getTitle() { return title; }
-    public boolean isBorrowed() { return isBorrowed; }
+    public String getId() {
+        return id;
+    }
 
-    @Override
+    public String getTitle() {
+        return title;
+    }
+
+    public boolean isBorrowed() {
+        return borrowed;
+    }
+
+    public Member getBorrower() {
+        return borrower;
+    }
+
     public void loan(Member member) throws ItemNotAvailableException {
-        if (isBorrowed) {
+        if (borrowed) {
             throw new ItemNotAvailableException(title + " is already on loan.");
         }
-        if (member.getBorrowedCount() >= member.getMaxBorrowLimit()) {
-            throw new ItemNotAvailableException(
-                    member.getName() + " has reached the limit of " + member.getMaxBorrowLimit() + " items."
-            );
-        }
-        isBorrowed = true;
-        borrower = member;
-        member.incrementBorrowedCount();
-        System.out.println(title + " loaned to " + member.getName());
+        this.borrowed = true;
+        this.borrower = member;
     }
 
-    @Override
     public void returnItem() throws ItemNotAvailableException {
-        if (!isBorrowed) {
-            throw new ItemNotAvailableException(title + " is not on loan.");
+        if (!borrowed) {
+            throw new ItemNotAvailableException(title + " is not currently on loan.");
         }
-        isBorrowed = false;
-        if (borrower != null) {
-            borrower.decrementBorrowedCount();
-            borrower = null;
-        }
-        System.out.println(title + " returned.");
+        this.borrowed = false;
+        this.borrower = null;
     }
-
-    public abstract double calculateLateFee(int daysLate);
 }

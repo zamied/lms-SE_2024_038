@@ -3,9 +3,7 @@ package lms.service;
 import lms.exception.ItemNotAvailableException;
 import lms.exception.MemberNotFoundException;
 import lms.model.LibraryItem;
-import lms.model.Loanable;
 import lms.model.Member;
-import lms.model.Reservable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -23,56 +21,56 @@ public class Library {
         members.add(member);
     }
 
-    public List<LibraryItem> getItems() {
-        return Collections.unmodifiableList(items);
-    }
-
-    public Member findMember(String memberId) {
-        for (Member m : members) {
-            if (m.getMemberId().equals(memberId)) {
-                return m;
+    public boolean hasItem(String id) {
+        for (LibraryItem item : items) {
+            if (item.getId().equalsIgnoreCase(id)) {
+                return true;
             }
         }
-        throw new MemberNotFoundException(memberId);
+        return false;
     }
 
-    public LibraryItem findItem(String itemId) throws ItemNotAvailableException {
+    public LibraryItem findItemById(String id) {
         for (LibraryItem item : items) {
-            if (item.getId().equals(itemId)) {
+            if (item.getId().equalsIgnoreCase(id)) {
                 return item;
             }
         }
-        throw new ItemNotAvailableException("No item with id '" + itemId + "'");
+        return null;
     }
 
-    public void lend(Loanable thing, Member member) throws ItemNotAvailableException {
-        thing.loan(member);
+    public Member findMemberById(String id) throws MemberNotFoundException {
+        for (Member member : members) {
+            if (member.getId().equalsIgnoreCase(id)) {
+                return member;
+            }
+        }
+        throw new MemberNotFoundException("Member not found: " + id);
     }
 
-    public void borrowItem(String itemId, String memberId) throws ItemNotAvailableException {
-        LibraryItem item = findItem(itemId);
-        Member member = findMember(memberId);
+    public void loanItem(String itemId, String memberId)
+            throws ItemNotAvailableException, MemberNotFoundException {
+        LibraryItem item = findItemById(itemId);
+        if (item == null) {
+            throw new ItemNotAvailableException("Item not found: " + itemId);
+        }
+        Member member = findMemberById(memberId);
         item.loan(member);
     }
 
     public void returnItem(String itemId) throws ItemNotAvailableException {
-        LibraryItem item = findItem(itemId);
+        LibraryItem item = findItemById(itemId);
+        if (item == null) {
+            throw new ItemNotAvailableException("Item not found: " + itemId);
+        }
         item.returnItem();
     }
 
-    public void reserveIfPossible(LibraryItem item, Member member) {
-        if (item instanceof Reservable r) {
-            r.reserve(member);
-        } else {
-            System.out.println(item.getTitle() + " cannot be reserved.");
-        }
+    public List<LibraryItem> getItems() {
+        return Collections.unmodifiableList(items);
     }
 
-    public void printMembersByActivity() {
-        List<Member> sorted = new ArrayList<>(members);
-        Collections.sort(sorted);
-        for (Member m : sorted) {
-            System.out.println(m.getName() + " (" + m.getBorrowedCount() + " borrowed)");
-        }
+    public List<Member> getMembers() {
+        return Collections.unmodifiableList(members);
     }
 }
