@@ -86,7 +86,7 @@ public class MainFrame extends JFrame {
         JPanel buttonRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         memberBox = new JComboBox<>();
         for (Member m : controller.getMembers()) {
-            memberBox.addItem(m.getId() + " - " + m.getName());
+            memberBox.addItem(m.getMemberId() + " - " + m.getName());
         }
         borrowButton = new JButton("Borrow");
         returnButton = new JButton("Return");

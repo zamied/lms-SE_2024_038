@@ -46,4 +46,6 @@ public abstract class LibraryItem {
         this.borrowed = false;
         this.borrower = null;
     }
+
+    public abstract double calculateLateFee(int daysLate);
 }

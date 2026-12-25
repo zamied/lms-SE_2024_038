@@ -41,7 +41,7 @@ public class Library {
 
     public Member findMemberById(String id) throws MemberNotFoundException {
         for (Member member : members) {
-            if (member.getId().equalsIgnoreCase(id)) {
+            if (member.getMemberId().equalsIgnoreCase(id)) {
                 return member;
             }
         }
@@ -56,6 +56,11 @@ public class Library {
         }
         Member member = findMemberById(memberId);
         item.loan(member);
+    }
+
+    public void borrowItem(String itemId, String memberId)
+            throws ItemNotAvailableException, MemberNotFoundException {
+        loanItem(itemId, memberId);
     }
 
     public void returnItem(String itemId) throws ItemNotAvailableException {
