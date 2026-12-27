@@ -7,200 +7,256 @@ import lms.model.DVD;
 import lms.model.LibraryItem;
 import lms.model.Magazine;
 import lms.model.Member;
+import lms.service.ImportWorker;
 import lms.service.LibraryController;
+import lms.service.OverdueChecker;
 
-import javax.swing.*;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JProgressBar;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
-import java.awt.*;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.util.List;
 
 public class MainFrame extends JFrame {
     private final LibraryController controller;
-    private final DefaultTableModel tableModel;
-    private final JTable table;
-    private final JComboBox<String> typeBox;
-    private final JTextField idField;
-    private final JTextField titleField;
-    private final JTextField detailField;
-    private final JButton addButton;
-    private final JTextField searchField;
-    private final JButton searchButton;
-    private final JComboBox<String> memberBox;
-    private final JButton borrowButton;
-    private final JButton returnButton;
-    private final JButton reportButton;
-    private final JLabel statusLabel;
+
+    private final DefaultTableModel tableModel = new DefaultTableModel(
+            new Object[]{"ID", "Title", "Type", "Detail", "Status"}, 0
+    ) {
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            return false;
+        }
+    };
+
+    private final JTable table = new JTable(tableModel);
+    private final JTextField searchField = new JTextField(18);
+    private final JComboBox<String> typeBox = new JComboBox<>(new String[]{"Book", "DVD", "Magazine"});
+    private final JTextField idField = new JTextField(12);
+    private final JTextField titleField = new JTextField(12);
+    private final JTextField detailField = new JTextField(12);
+    private final JComboBox<String> memberBox = new JComboBox<>();
+
+    private final JButton importButton = new JButton("Import Sample Books");
+    private final JProgressBar progressBar = new JProgressBar(0, 100);
+    private final JLabel statusLabel = new JLabel("Ready");
+    private final JLabel overdueLabel = new JLabel(
+            "Overdue (>" + System.getProperty("lms.loan.days", "14") + " days): 0"
+    );
 
     public MainFrame(LibraryController controller) {
         this.controller = controller;
 
         setTitle("Library Management System");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(860, 480);
+        setSize(950, 560);
         setLocationRelativeTo(null);
-        setLayout(new BorderLayout(10, 10));
+        setLayout(new BorderLayout(8, 8));
 
-        JLabel heading = new JLabel("Library Management System", SwingConstants.CENTER);
-        heading.setFont(new Font("SansSerif", Font.BOLD, 20));
-        heading.setBorder(BorderFactory.createEmptyBorder(10, 10, 4, 10));
-        add(heading, BorderLayout.NORTH);
+        JLabel header = new JLabel("Library Management System", SwingConstants.CENTER);
+        header.setFont(new Font("SansSerif", Font.BOLD, 20));
+        header.setBorder(BorderFactory.createEmptyBorder(10, 0, 4, 0));
+        add(header, BorderLayout.NORTH);
 
-        JPanel formPanel = new JPanel(new GridLayout(0, 2, 6, 8));
-        formPanel.setBorder(BorderFactory.createTitledBorder("New item"));
+        add(buildLeftPanel(), BorderLayout.WEST);
+        add(buildCenterPanel(), BorderLayout.CENTER);
+        add(buildBottomPanel(), BorderLayout.SOUTH);
 
-        typeBox = new JComboBox<>(new String[]{"Book", "DVD", "Magazine"});
-        idField = new JTextField(12);
-        titleField = new JTextField(12);
-        detailField = new JTextField(12);
-        addButton = new JButton("Add Item");
-
-        formPanel.add(new JLabel("Type:"));
-        formPanel.add(typeBox);
-        formPanel.add(new JLabel("ID:"));
-        formPanel.add(idField);
-        formPanel.add(new JLabel("Title:"));
-        formPanel.add(titleField);
-        formPanel.add(new JLabel("Detail:"));
-        formPanel.add(detailField);
-        formPanel.add(new JLabel(""));
-        formPanel.add(addButton);
-
-        JPanel westWrapper = new JPanel(new BorderLayout());
-        westWrapper.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
-        westWrapper.add(formPanel, BorderLayout.NORTH);
-        add(westWrapper, BorderLayout.WEST);
-
-        JPanel searchPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 4));
-        searchField = new JTextField(18);
-        searchButton = new JButton("Search");
-        searchPanel.add(new JLabel("Search:"));
-        searchPanel.add(searchField);
-        searchPanel.add(searchButton);
-
-        String[] columns = {"ID", "Title", "Type", "Detail", "Status"};
-        tableModel = new DefaultTableModel(columns, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
-        table = new JTable(tableModel);
-        JScrollPane scrollPane = new JScrollPane(table);
-
-        JPanel centerPanel = new JPanel(new BorderLayout(0, 4));
-        centerPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 10));
-        centerPanel.add(searchPanel, BorderLayout.NORTH);
-        centerPanel.add(scrollPane, BorderLayout.CENTER);
-        add(centerPanel, BorderLayout.CENTER);
-
-        JPanel southPanel = new JPanel(new BorderLayout());
-        southPanel.setBorder(BorderFactory.createEmptyBorder(4, 10, 8, 10));
-
-        statusLabel = new JLabel("Ready");
-        southPanel.add(statusLabel, BorderLayout.WEST);
-
-        JPanel buttonRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        memberBox = new JComboBox<>();
-        for (Member m : controller.getMembers()) {
-            memberBox.addItem(m.getMemberId() + " - " + m.getName());
-        }
-        borrowButton = new JButton("Borrow");
-        returnButton = new JButton("Return");
-        reportButton = new JButton("Loan Report");
-
-        buttonRow.add(new JLabel("Member:"));
-        buttonRow.add(memberBox);
-        buttonRow.add(borrowButton);
-        buttonRow.add(returnButton);
-        buttonRow.add(reportButton);
-        southPanel.add(buttonRow, BorderLayout.EAST);
-
-        add(southPanel, BorderLayout.SOUTH);
-
-        addButton.addActionListener(e -> onAdd());
-        searchButton.addActionListener(e -> onSearch());
-        searchField.addActionListener(e -> onSearch());
-        borrowButton.addActionListener(e -> onBorrow());
-        returnButton.addActionListener(e -> onReturn());
-        reportButton.addActionListener(e -> onLoanReport());
-
+        loadMembers();
         refreshTable();
+        startOverdueChecker();
     }
 
-    private void onAdd() {
-        String type = (String) typeBox.getSelectedItem();
-        String id = idField.getText();
-        String title = titleField.getText();
-        String detail = detailField.getText();
+    private JPanel buildLeftPanel() {
+        JPanel container = new JPanel();
+        container.setLayout(new BoxLayout(container, BoxLayout.Y_AXIS));
+        container.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 4));
 
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setBorder(BorderFactory.createTitledBorder("New item"));
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(4, 4, 4, 4);
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+
+        gbc.gridx = 0; gbc.gridy = 0; form.add(new JLabel("Type:"), gbc);
+        gbc.gridx = 1; form.add(typeBox, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 1; form.add(new JLabel("ID:"), gbc);
+        gbc.gridx = 1; form.add(idField, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 2; form.add(new JLabel("Title:"), gbc);
+        gbc.gridx = 1; form.add(titleField, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 3; form.add(new JLabel("Detail:"), gbc);
+        gbc.gridx = 1; form.add(detailField, gbc);
+
+        JButton addButton = new JButton("Add Item");
+        addButton.addActionListener(e -> onAddItem());
+        gbc.gridx = 1; gbc.gridy = 4;
+        form.add(addButton, gbc);
+
+        JPanel actions = new JPanel();
+        actions.setLayout(new BoxLayout(actions, BoxLayout.Y_AXIS));
+        actions.setBorder(BorderFactory.createTitledBorder("Library"));
+
+        JButton reportButton = new JButton("Loan Report");
+        JButton historyButton = new JButton("Loan History");
+
+        reportButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        historyButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        importButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+
+        reportButton.addActionListener(e -> showTextDialog("Loan Report", controller.loanReport()));
+        historyButton.addActionListener(e -> showTextDialog("Loan History", controller.loanHistory()));
+        importButton.addActionListener(e -> onImport());
+
+        actions.add(reportButton);
+        actions.add(Box.createVerticalStrut(6));
+        actions.add(historyButton);
+        actions.add(Box.createVerticalStrut(6));
+        actions.add(importButton);
+
+        container.add(form);
+        container.add(Box.createVerticalStrut(10));
+        container.add(actions);
+        return container;
+    }
+
+    private JPanel buildCenterPanel() {
+        JPanel panel = new JPanel(new BorderLayout(6, 6));
+        panel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 10));
+
+        JPanel searchBar = new JPanel(new FlowLayout(FlowLayout.CENTER));
+        JButton searchButton = new JButton("Search");
+        searchButton.addActionListener(e -> refreshTable(controller.search(searchField.getText())));
+        searchField.addActionListener(e -> refreshTable(controller.search(searchField.getText())));
+        searchBar.add(new JLabel("Search:"));
+        searchBar.add(searchField);
+        searchBar.add(searchButton);
+
+        table.setRowHeight(22);
+        panel.add(searchBar, BorderLayout.NORTH);
+        panel.add(new JScrollPane(table), BorderLayout.CENTER);
+        return panel;
+    }
+
+    private JPanel buildBottomPanel() {
+        JPanel bottom = new JPanel(new BorderLayout(10, 4));
+        bottom.setBorder(BorderFactory.createEmptyBorder(4, 10, 8, 10));
+
+        JPanel leftStatus = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        progressBar.setStringPainted(true);
+        progressBar.setPreferredSize(new Dimension(160, 22));
+        leftStatus.add(statusLabel);
+        leftStatus.add(overdueLabel);
+        leftStatus.add(progressBar);
+
+        JPanel rightActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        JButton borrowButton = new JButton("Borrow");
+        JButton returnButton = new JButton("Return");
+
+        borrowButton.addActionListener(e -> onBorrow());
+        returnButton.addActionListener(e -> onReturn());
+
+        rightActions.add(new JLabel("Member:"));
+        rightActions.add(memberBox);
+        rightActions.add(borrowButton);
+        rightActions.add(returnButton);
+
+        bottom.add(leftStatus, BorderLayout.WEST);
+        bottom.add(rightActions, BorderLayout.EAST);
+        return bottom;
+    }
+
+    private void onAddItem() {
         try {
-            controller.addItem(type, id, title, detail);
+            String type = (String) typeBox.getSelectedItem();
+            controller.addItem(type, idField.getText(), titleField.getText(), detailField.getText());
             idField.setText("");
             titleField.setText("");
             detailField.setText("");
-            refreshTable(controller.search(searchField.getText()));
-            statusLabel.setText("Added " + id.trim());
+            statusLabel.setText("Item added");
+            refreshTable();
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Invalid Input", JOptionPane.WARNING_MESSAGE);
-            statusLabel.setText("Cannot add: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Invalid Input", JOptionPane.ERROR_MESSAGE);
         }
-    }
-
-    private void onSearch() {
-        List<LibraryItem> results = controller.search(searchField.getText());
-        refreshTable(results);
-        statusLabel.setText("Found " + results.size() + " item(s)");
     }
 
     private void onBorrow() {
         int row = table.getSelectedRow();
         if (row < 0) {
-            JOptionPane.showMessageDialog(this, "Please select an item row first.", "No Selection", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Select an item first.");
             return;
         }
+        String itemId = (String) tableModel.getValueAt(row, 0);
         String selectedMember = (String) memberBox.getSelectedItem();
         if (selectedMember == null) {
-            JOptionPane.showMessageDialog(this, "No member selected.", "No Selection", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-
-        String itemId = (String) tableModel.getValueAt(row, 0);
         String memberId = selectedMember.split(" - ")[0];
 
         try {
             controller.borrow(itemId, memberId);
-            refreshTable(controller.search(searchField.getText()));
             statusLabel.setText(itemId + " borrowed by " + memberId);
+            refreshTable();
         } catch (ItemNotAvailableException | MemberNotFoundException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Cannot Borrow", JOptionPane.WARNING_MESSAGE);
-            statusLabel.setText("Cannot borrow: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Cannot Borrow", JOptionPane.ERROR_MESSAGE);
         }
     }
 
     private void onReturn() {
         int row = table.getSelectedRow();
         if (row < 0) {
-            JOptionPane.showMessageDialog(this, "Please select an item row first.", "No Selection", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Select an item first.");
             return;
         }
-
         String itemId = (String) tableModel.getValueAt(row, 0);
 
         try {
             controller.giveBack(itemId);
-            refreshTable(controller.search(searchField.getText()));
             statusLabel.setText(itemId + " returned");
+            refreshTable();
         } catch (ItemNotAvailableException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Cannot Return", JOptionPane.WARNING_MESSAGE);
-            statusLabel.setText("Cannot return: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Cannot Return", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    private void onLoanReport() {
-        JOptionPane.showMessageDialog(this, controller.loanReport(), "Loan Report", JOptionPane.INFORMATION_MESSAGE);
+    private void onImport() {
+        importButton.setEnabled(false);
+        progressBar.setValue(0);
+        progressBar.setString("0%");
+        statusLabel.setText("Importing...");
+        new ImportWorker(controller, progressBar, importButton, statusLabel, this::refreshTable).execute();
     }
 
-    public void refreshTable() {
+    private void loadMembers() {
+        memberBox.removeAllItems();
+        for (Member member : controller.getMembers()) {
+            memberBox.addItem(member.getMemberId() + " - " + member.getName());
+        }
+    }
+
+    private void refreshTable() {
         refreshTable(controller.getItems());
     }
 
@@ -209,26 +265,45 @@ public class MainFrame extends JFrame {
         for (LibraryItem item : items) {
             String type;
             String detail;
-
-            if (item instanceof Book book) {
+            if (item instanceof Book b) {
                 type = "Book";
-                detail = book.getAuthor();
-            } else if (item instanceof DVD dvd) {
+                detail = b.getAuthor();
+            } else if (item instanceof DVD d) {
                 type = "DVD";
-                detail = dvd.getDurationMinutes() + " min";
-            } else if (item instanceof Magazine magazine) {
+                detail = d.getDurationMinutes() + " min";
+            } else if (item instanceof Magazine m) {
                 type = "Magazine";
-                detail = "Issue " + magazine.getIssueNumber();
+                detail = "Issue " + m.getIssueNumber();
             } else {
                 type = "Item";
                 detail = "";
             }
 
-            String status = item.isBorrowed() && item.getBorrower() != null
-                    ? "On loan: " + item.getBorrower().getName()
+            String status = item.isBorrowed()
+                    ? (item.getBorrower() != null ? "On loan: " + item.getBorrower().getName() : "On loan")
                     : "Available";
-
             tableModel.addRow(new Object[]{item.getId(), item.getTitle(), type, detail, status});
         }
+    }
+
+    private void showTextDialog(String title, String content) {
+        JTextArea area = new JTextArea(content, 16, 48);
+        area.setEditable(false);
+        area.setFont(new Font("Monospaced", Font.PLAIN, 12));
+        JOptionPane.showMessageDialog(this, new JScrollPane(area), title, JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private void startOverdueChecker() {
+        Thread checkerThread = new Thread(
+                new OverdueChecker(controller, 5000, count ->
+                        SwingUtilities.invokeLater(() -> {
+                            String days = System.getProperty("lms.loan.days", "14");
+                            overdueLabel.setText("Overdue (>" + days + " days): " + count);
+                        })
+                ),
+                "overdue-checker"
+        );
+        checkerThread.setDaemon(true);
+        checkerThread.start();
     }
 }

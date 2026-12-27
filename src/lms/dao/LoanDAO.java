@@ -14,83 +14,95 @@ import java.util.List;
 import java.util.Map;
 
 public class LoanDAO {
-    private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-
-    private String now() {
-        return LocalDateTime.now().format(FORMAT);
-    }
+    private static final DateTimeFormatter SQL_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     public void recordLoan(String itemId, String memberId) {
-        String sql = "INSERT INTO loans (item_id, borrowed_at, member_id, returned_at) VALUES (?, ?, ?, NULL)";
+        String sql = "INSERT INTO loans (item_id, member_id, borrowed_at) VALUES (?, ?, ?)";
+        String now = LocalDateTime.now().format(SQL_FORMAT);
 
         try (Connection conn = Database.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, itemId);
-            ps.setString(2, now());
-            ps.setString(3, memberId);
+            ps.setString(2, memberId);
+            ps.setString(3, now);
             ps.executeUpdate();
         } catch (SQLException e) {
-            throw new DataAccessException("Could not record the loan of " + itemId, e);
+            throw new DataAccessException("Failed to record loan for " + itemId, e);
         }
     }
 
     public void recordReturn(String itemId) {
         String sql = "UPDATE loans SET returned_at = ? WHERE item_id = ? AND returned_at IS NULL";
+        String now = LocalDateTime.now().format(SQL_FORMAT);
 
         try (Connection conn = Database.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, now());
+            ps.setString(1, now);
             ps.setString(2, itemId);
             ps.executeUpdate();
         } catch (SQLException e) {
-            throw new DataAccessException("Could not record the return of " + itemId, e);
+            throw new DataAccessException("Failed to record return for " + itemId, e);
         }
     }
 
     public Map<String, String> findOpenLoans() {
-        String sql = "SELECT item_id, member_id FROM loans WHERE returned_at IS NULL ORDER BY borrowed_at";
-        Map<String, String> open = new LinkedHashMap<>();
+        Map<String, String> loans = new LinkedHashMap<>();
+        String sql = "SELECT item_id, member_id FROM loans WHERE returned_at IS NULL";
 
         try (Connection conn = Database.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                open.put(rs.getString("item_id"), rs.getString("member_id"));
+                loans.put(rs.getString("item_id"), rs.getString("member_id"));
             }
         } catch (SQLException e) {
-            throw new DataAccessException("Could not load open loans", e);
+            throw new DataAccessException("Failed to load open loans", e);
         }
-        return open;
+        return loans;
     }
 
     public List<String[]> history() {
+        List<String[]> rows = new ArrayList<>();
         String sql = """
-                SELECT l.borrowed_at, i.title, m.name, l.returned_at
+                SELECT l.borrowed_at, i.title, m.name, COALESCE(l.returned_at, 'On loan') AS returned_at
                 FROM loans l
                 JOIN items i ON l.item_id = i.id
                 JOIN members m ON l.member_id = m.id
                 ORDER BY l.borrowed_at DESC
                 """;
-        List<String[]> rows = new ArrayList<>();
 
         try (Connection conn = Database.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                String borrowedAt = rs.getString("borrowed_at");
-                String title = rs.getString("title");
-                String memberName = rs.getString("name");
-                String returnedAt = rs.getString("returned_at");
                 rows.add(new String[]{
-                        borrowedAt,
-                        title,
-                        memberName,
-                        returnedAt == null ? "(on loan)" : returnedAt
+                        rs.getString("borrowed_at"),
+                        rs.getString("title"),
+                        rs.getString("name"),
+                        rs.getString("returned_at")
                 });
             }
         } catch (SQLException e) {
-            throw new DataAccessException("Could not load loan history", e);
+            throw new DataAccessException("Failed to load loan history", e);
         }
         return rows;
+    }
+
+    public int countOverdue(int days) {
+        String cutoff = LocalDateTime.now()
+                .minusDays(days)
+                .format(SQL_FORMAT);
+        String sql = "SELECT COUNT(*) FROM loans WHERE returned_at IS NULL AND borrowed_at < ?";
+
+        try (Connection conn = Database.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, cutoff);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Failed to count overdue loans", e);
+        }
     }
 }

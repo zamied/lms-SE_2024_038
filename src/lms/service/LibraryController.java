@@ -27,7 +27,7 @@ public class LibraryController {
         this.loanDAO = new LoanDAO();
     }
 
-    public void addItem(String type, String id, String title, String detail) {
+    public synchronized void addItem(String type, String id, String title, String detail) {
         String cleanId = id == null ? "" : id.trim();
         String cleanTitle = title == null ? "" : title.trim();
         String cleanDetail = detail == null ? "" : detail.trim();
@@ -68,33 +68,38 @@ public class LibraryController {
         itemDAO.insert(item);
     }
 
-    public void borrow(String itemId, String memberId)
+    public synchronized void borrow(String itemId, String memberId)
             throws ItemNotAvailableException, MemberNotFoundException {
         library.loanItem(itemId, memberId);
         loanDAO.recordLoan(itemId, memberId);
     }
 
-    public void giveBack(String itemId) throws ItemNotAvailableException {
+    public synchronized void giveBack(String itemId) throws ItemNotAvailableException {
         library.returnItem(itemId);
         loanDAO.recordReturn(itemId);
     }
 
-    public List<LibraryItem> getItems() {
+    public synchronized int countOverdue() {
+        int days = Integer.parseInt(System.getProperty("lms.loan.days", "14"));
+        return loanDAO.countOverdue(days);
+    }
+
+    public synchronized List<LibraryItem> getItems() {
         return library.getItems();
     }
 
-    public List<Member> getMembers() {
+    public synchronized List<Member> getMembers() {
         return library.getMembers();
     }
 
-    public List<LibraryItem> search(String text) {
+    public synchronized List<LibraryItem> search(String text) {
         if (text == null || text.isBlank()) {
             return library.getItems();
         }
         return library.search(text.trim());
     }
 
-    public String loanReport() {
+    public synchronized String loanReport() {
         StringBuilder sb = new StringBuilder("Items currently on loan:\n");
         Map<String, Long> loans = library.loansPerMember();
         if (loans.isEmpty()) {
@@ -116,7 +121,7 @@ public class LibraryController {
         return sb.toString();
     }
 
-    public String loanHistory() {
+    public synchronized String loanHistory() {
         List<String[]> rows = loanDAO.history();
         if (rows.isEmpty()) {
             return "No loan history yet.";
