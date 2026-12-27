@@ -9,6 +9,7 @@ import lms.model.Magazine;
 import lms.model.Member;
 
 import java.util.List;
+import java.util.Map;
 
 public class LibraryController {
     private final Library library;
@@ -18,37 +19,43 @@ public class LibraryController {
     }
 
     public void addItem(String type, String id, String title, String detail) {
-        String cleanId = id.trim();
-        String cleanTitle = title.trim();
-        String cleanDetail = detail.trim();
+        String cleanId = id == null ? "" : id.trim();
+        String cleanTitle = title == null ? "" : title.trim();
+        String cleanDetail = detail == null ? "" : detail.trim();
 
         if (cleanId.isEmpty() || cleanTitle.isEmpty() || cleanDetail.isEmpty()) {
             throw new IllegalArgumentException("All fields are required.");
         }
-        if (library.hasItem(cleanId)) {
-            throw new IllegalArgumentException("An item with ID " + cleanId + " already exists.");
-        }
 
+        LibraryItem item;
         switch (type) {
-            case "Book" -> library.addItem(new Book(cleanId, cleanTitle, cleanDetail));
+            case "Book" -> item = new Book(cleanId, cleanTitle, cleanDetail);
             case "DVD" -> {
                 try {
-                    int minutes = Integer.parseInt(cleanDetail);
-                    library.addItem(new DVD(cleanId, cleanTitle, minutes));
+                    int duration = Integer.parseInt(cleanDetail);
+                    if (duration <= 0) {
+                        throw new IllegalArgumentException("Duration must be positive.");
+                    }
+                    item = new DVD(cleanId, cleanTitle, duration);
                 } catch (NumberFormatException e) {
-                    throw new IllegalArgumentException("Duration must be a whole number");
+                    throw new IllegalArgumentException("Duration must be a whole number.");
                 }
             }
             case "Magazine" -> {
                 try {
                     int issue = Integer.parseInt(cleanDetail);
-                    library.addItem(new Magazine(cleanId, cleanTitle, issue));
+                    if (issue <= 0) {
+                        throw new IllegalArgumentException("Issue number must be positive.");
+                    }
+                    item = new Magazine(cleanId, cleanTitle, issue);
                 } catch (NumberFormatException e) {
-                    throw new IllegalArgumentException("Issue number must be a whole number");
+                    throw new IllegalArgumentException("Issue number must be a whole number.");
                 }
             }
             default -> throw new IllegalArgumentException("Unknown item type: " + type);
         }
+
+        library.addItem(item);
     }
 
     public void borrow(String itemId, String memberId)
@@ -66,5 +73,34 @@ public class LibraryController {
 
     public List<Member> getMembers() {
         return library.getMembers();
+    }
+
+    public List<LibraryItem> search(String text) {
+        if (text == null || text.isBlank()) {
+            return library.getItems();
+        }
+        return library.search(text.trim());
+    }
+
+    public String loanReport() {
+        StringBuilder sb = new StringBuilder("Items currently on loan:\n");
+        Map<String, Long> loans = library.loansPerMember();
+        if (loans.isEmpty()) {
+            sb.append("  None\n");
+        } else {
+            for (Map.Entry<String, Long> entry : loans.entrySet()) {
+                sb.append("  ").append(entry.getKey()).append(": ").append(entry.getValue()).append("\n");
+            }
+        }
+        sb.append("\nAvailable: ").append(library.availableItems().size());
+
+        List<String> borrowedBooks = library.borrowedBookTitles();
+        if (!borrowedBooks.isEmpty()) {
+            sb.append("\n\nBorrowed books:\n");
+            for (String title : borrowedBooks) {
+                sb.append("  - ").append(title).append("\n");
+            }
+        }
+        return sb.toString();
     }
 }
