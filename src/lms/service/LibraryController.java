@@ -1,5 +1,8 @@
 package lms.service;
 
+import lms.dao.ItemDAO;
+import lms.dao.LoanDAO;
+import lms.dao.MemberDAO;
 import lms.exception.ItemNotAvailableException;
 import lms.exception.MemberNotFoundException;
 import lms.model.Book;
@@ -13,9 +16,15 @@ import java.util.Map;
 
 public class LibraryController {
     private final Library library;
+    private final ItemDAO itemDAO;
+    private final MemberDAO memberDAO;
+    private final LoanDAO loanDAO;
 
     public LibraryController(Library library) {
         this.library = library;
+        this.itemDAO = new ItemDAO();
+        this.memberDAO = new MemberDAO();
+        this.loanDAO = new LoanDAO();
     }
 
     public void addItem(String type, String id, String title, String detail) {
@@ -56,15 +65,18 @@ public class LibraryController {
         }
 
         library.addItem(item);
+        itemDAO.insert(item);
     }
 
     public void borrow(String itemId, String memberId)
             throws ItemNotAvailableException, MemberNotFoundException {
         library.loanItem(itemId, memberId);
+        loanDAO.recordLoan(itemId, memberId);
     }
 
     public void giveBack(String itemId) throws ItemNotAvailableException {
         library.returnItem(itemId);
+        loanDAO.recordReturn(itemId);
     }
 
     public List<LibraryItem> getItems() {
@@ -100,6 +112,18 @@ public class LibraryController {
             for (String title : borrowedBooks) {
                 sb.append("  - ").append(title).append("\n");
             }
+        }
+        return sb.toString();
+    }
+
+    public String loanHistory() {
+        List<String[]> rows = loanDAO.history();
+        if (rows.isEmpty()) {
+            return "No loan history yet.";
+        }
+        StringBuilder sb = new StringBuilder("Borrowed At | Title | Member | Returned At\n");
+        for (String[] row : rows) {
+            sb.append(String.join(" | ", row)).append("\n");
         }
         return sb.toString();
     }
